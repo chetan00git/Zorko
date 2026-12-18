@@ -18,9 +18,11 @@ dev-dist
 !.env.example
 *.local
 
-# Supabase local temp & branch state
+# Supabase & Cloudflare local temp/build state
 supabase/.temp/
 supabase/.branches/
+.cloudflare/
+.wrangler/
 
 # Editor directories and files
 .vscode/*
