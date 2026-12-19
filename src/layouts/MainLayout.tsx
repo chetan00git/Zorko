@@ -1,6 +1,6 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { AlertTriangle, QrCode, X } from 'lucide-react';
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Footer, Navbar } from '@/components/navigation';
 import {
   CartDrawer,
@@ -9,6 +9,7 @@ import {
   loadQrError,
   loadQrTableSession,
   parseQrTableParam,
+  removeTableParamFromSearch,
   saveQrTableToken,
   subscribeQrTableToken,
   verifyAndSyncQrTableToken,
@@ -19,6 +20,7 @@ import {
  */
 export function MainLayout() {
   const { pathname, hash, search } = useLocation();
+  const navigate = useNavigate();
   const qrSession = useSyncExternalStore(
     subscribeQrTableToken,
     loadQrTableSession,
@@ -27,38 +29,52 @@ export function MainLayout() {
   const qrError = useSyncExternalStore(subscribeQrTableToken, loadQrError, () => null);
 
   const activeToken = qrSession?.token ?? null;
-  const activeVerified = qrSession?.verified ?? false;
+  const locationRef = useRef({ pathname, hash, search });
+  const checkedTokenRef = useRef<string | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
+    locationRef.current = { pathname, hash, search };
+  }, [pathname, hash, search]);
+
+  const stripTableQueryParam = useCallback(() => {
+    const current = locationRef.current;
+    const nextSearch = removeTableParamFromSearch(current.search);
+    if (nextSearch !== current.search) {
+      navigate(
+        { pathname: current.pathname, search: nextSearch, hash: current.hash },
+        { replace: true },
+      );
+    }
+  }, [navigate]);
+
+  useEffect(() => {
     const params = new URLSearchParams(search);
-    const hasRawTableParam = params.has('table');
+    if (!params.has('table')) {
+      return;
+    }
+
+    let cancelled = false;
     const scannedToken = parseQrTableParam(search);
 
-    if (hasRawTableParam && !scannedToken) {
+    if (!scannedToken) {
       clearQrTableToken(
         'This table QR code is invalid or malformed. Please scan a valid QR code at your table.',
       );
+      stripTableQueryParam();
       return () => {
         cancelled = true;
       };
     }
 
-    const tokenToCheck = scannedToken ?? (!activeVerified ? activeToken : null);
+    checkedTokenRef.current = scannedToken;
+    saveQrTableToken(scannedToken);
 
-    if (scannedToken) {
-      saveQrTableToken(scannedToken);
-    }
-
-    if (!tokenToCheck) {
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    verifyAndSyncQrTableToken(tokenToCheck)
-      .then(() => {
+    verifyAndSyncQrTableToken(scannedToken)
+      .then((outcome) => {
         if (cancelled) return;
+        if (outcome === 'valid' || outcome === 'invalid') {
+          stripTableQueryParam();
+        }
       })
       .catch(() => {
         // Keep existing state cleanly on transient network errors
@@ -67,7 +83,30 @@ export function MainLayout() {
     return () => {
       cancelled = true;
     };
-  }, [search, activeToken, activeVerified]);
+  }, [search, stripTableQueryParam]);
+
+  useEffect(() => {
+    if (new URLSearchParams(search).has('table')) {
+      return;
+    }
+    if (!activeToken) {
+      checkedTokenRef.current = null;
+      return;
+    }
+    if (checkedTokenRef.current === activeToken) {
+      return;
+    }
+
+    checkedTokenRef.current = activeToken;
+    verifyAndSyncQrTableToken(activeToken).catch(() => {
+      // Keep existing state cleanly on transient network errors
+    });
+  }, [search, activeToken]);
+
+  const handleClearQrSession = () => {
+    clearQrTableToken();
+    stripTableQueryParam();
+  };
 
   useEffect(() => {
     if (hash) {
@@ -136,7 +175,7 @@ export function MainLayout() {
               <button
                 type="button"
                 aria-label="Clear linked QR table"
-                onClick={() => clearQrTableToken()}
+                onClick={handleClearQrSession}
                 className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--color-border-strong)] bg-white px-2.5 py-0.5 text-xs font-semibold text-ink-muted hover:text-brand-dark"
               >
                 <X className="size-3.5" aria-hidden="true" />

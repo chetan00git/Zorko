@@ -26,6 +26,7 @@ export {
   loadQrTableSession,
   loadQrTableToken,
   parseQrTableParam,
+  removeTableParamFromSearch,
   saveQrTableSession,
   saveQrTableToken,
   subscribeQrTableToken,

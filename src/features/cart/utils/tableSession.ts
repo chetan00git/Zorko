@@ -16,6 +16,7 @@ export interface QrTableSession {
 let cachedRawValue: string | null | undefined;
 let cachedSession: QrTableSession | null = null;
 let cachedQrError: string | null = null;
+const inFlightVerifications = new Map<string, Promise<'valid' | 'invalid' | 'error'>>();
 
 /**
  * Extracts and validates an opaque QR table token from a query string (e.g. `/menu?table=abc123`).
@@ -27,6 +28,18 @@ export function parseQrTableParam(search: string): string | null {
   if (!raw || raw.length < 4 || raw.length > 128) return null;
   if (!/^[a-zA-Z0-9_-]+$/.test(raw)) return null;
   return raw;
+}
+
+/**
+ * Returns a search string with the `table` query parameter removed while preserving other params.
+ */
+export function removeTableParamFromSearch(search: string): string {
+  if (!search) return '';
+  const params = new URLSearchParams(search);
+  if (!params.has('table')) return search;
+  params.delete('table');
+  const next = params.toString();
+  return next ? `?${next}` : '';
 }
 
 function parseStoredSession(raw: string | null): QrTableSession | null {
@@ -175,36 +188,48 @@ export async function verifyAndSyncQrTableToken(
     return 'invalid';
   }
 
-  const { data, error } = await supabase.rpc('resolve_table_by_qr_token', {
-    p_qr_token: cleanToken,
-  });
-
-  if (error) {
-    return 'error';
+  const existingRequest = inFlightVerifications.get(cleanToken);
+  if (existingRequest) {
+    return existingRequest;
   }
 
-  const parsed = data as {
-    valid?: boolean;
-    table_number?: number;
-    table_name?: string;
-  } | null;
+  const verificationPromise = (async (): Promise<'valid' | 'invalid' | 'error'> => {
+    const { data, error } = await supabase.rpc('resolve_table_by_qr_token', {
+      p_qr_token: cleanToken,
+    });
 
-  if (!parsed?.valid || typeof parsed.table_number !== 'number') {
-    clearQrTableToken(
-      'This table QR code is invalid, expired, or revoked. Please scan the current QR code on your table.',
-    );
-    return 'invalid';
-  }
+    if (error) {
+      return 'error';
+    }
 
-  saveQrTableSession({
-    token: cleanToken,
-    tableNumber: parsed.table_number,
-    tableName:
-      typeof parsed.table_name === 'string'
-        ? parsed.table_name
-        : `Table ${parsed.table_number}`,
-    verified: true,
-    status: 'valid',
+    const parsed = data as {
+      valid?: boolean;
+      table_number?: number;
+      table_name?: string;
+    } | null;
+
+    if (!parsed?.valid || typeof parsed.table_number !== 'number') {
+      clearQrTableToken(
+        'This table QR code is invalid, expired, or revoked. Please scan the current QR code on your table.',
+      );
+      return 'invalid';
+    }
+
+    saveQrTableSession({
+      token: cleanToken,
+      tableNumber: parsed.table_number,
+      tableName:
+        typeof parsed.table_name === 'string'
+          ? parsed.table_name
+          : `Table ${parsed.table_number}`,
+      verified: true,
+      status: 'valid',
+    });
+    return 'valid';
+  })().finally(() => {
+    inFlightVerifications.delete(cleanToken);
   });
-  return 'valid';
+
+  inFlightVerifications.set(cleanToken, verificationPromise);
+  return verificationPromise;
 }
