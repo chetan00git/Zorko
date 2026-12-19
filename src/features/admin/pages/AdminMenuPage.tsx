@@ -41,6 +41,7 @@ import {
 } from '@/features/admin/services/adminMenuService';
 import { listMenuImages, uploadMenuImage } from '@/features/admin/services/adminStorageService';
 import { useDocumentTitle } from '@/hooks';
+import { resolveFallbackImage } from '@/services';
 import type {
   AdminAddon,
   AdminCategory,
@@ -915,8 +916,20 @@ export function AdminMenuPage() {
                                 className="size-14 shrink-0 rounded-xl object-cover"
                               />
                             ) : (
-                              <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-surface-light text-ink-muted">
-                                <UtensilsCrossed className="size-5" aria-hidden="true" />
+                              <div
+                                title="Using default category photo — click Edit to upload a custom image"
+                                className="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[var(--color-border-subtle)] bg-white"
+                              >
+                                <img
+                                  src={
+                                    resolveFallbackImage(
+                                      dish.name,
+                                      categoryNameMap.get(dish.categoryId) ?? '',
+                                    ).image
+                                  }
+                                  alt={dish.name}
+                                  className="size-full object-contain p-1"
+                                />
                               </div>
                             )}
 

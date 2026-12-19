@@ -139,10 +139,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
     );
   }
 
-  // Enforce IP-based rate limiting before heavy parsing / RPC execution (10 orders/minute per IP)
+  // Enforce IP burst ceiling (100 orders/minute per IP) so 50+ simultaneous dine-in customers
+  // sharing restaurant Wi-Fi or mobile carrier NAT can still place orders cleanly.
   const ipLimit = await enforceRateLimit(supabaseAdmin, req, {
     scope: 'create-order:ip',
-    maxRequests: 10,
+    maxRequests: 100,
     windowSeconds: 60,
   });
   if (!ipLimit.allowed) {
@@ -176,6 +177,25 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   const payload = parsed.data;
+
+  // Enforce per-phone anti-spam rate limit (10 attempts/minute per normalized mobile number)
+  const phoneLimit = await enforceRateLimit(supabaseAdmin, req, {
+    scope: 'create-order:phone',
+    maxRequests: 10,
+    windowSeconds: 60,
+    extraKeyPart: payload.customerPhone,
+  });
+  if (!phoneLimit.allowed) {
+    return jsonSecurityResponse(
+      req,
+      {
+        success: false,
+        error: 'Too many order attempts for this mobile number. Please wait a moment and retry.',
+      },
+      429,
+      { 'Retry-After': String(phoneLimit.retryAfterSeconds) },
+    );
+  }
   const sanitizedItems = payload.items.map((item) => ({
     menu_item_id: item.menuItemId,
     variant_id: item.variantId,

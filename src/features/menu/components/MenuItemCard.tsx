@@ -46,8 +46,8 @@ export function MenuItemCard({ item, onAddToCart }: MenuItemCardProps) {
           : 'opacity-85',
       )}
     >
-      {/* Image Container */}
-      <div className="relative flex h-48 shrink-0 items-center justify-center overflow-hidden rounded-bl-[var(--radius-corner-accent)] bg-white">
+      {/* Image Container (locked 4:3 ratio across mobile, tablet, and laptop) */}
+      <div className="relative flex aspect-[4/3] w-full shrink-0 items-center justify-center overflow-hidden rounded-bl-[var(--radius-corner-accent)] bg-white">
         <img
           src={item.image}
           alt={item.imageAlt}

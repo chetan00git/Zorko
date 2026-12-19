@@ -86,7 +86,7 @@ export function FeaturedDishesSection() {
               className="group flex flex-col overflow-hidden rounded-[var(--radius-card)] bg-brand-dark text-white shadow-[var(--shadow-card)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-card-hover)]"
             >
               {/* Signature curved light food stage inspired by reference design */}
-              <div className="relative flex h-52 items-center justify-center overflow-hidden rounded-bl-[var(--radius-corner-accent)] bg-white">
+              <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-bl-[var(--radius-corner-accent)] bg-white">
                 <img
                   src={dish.image}
                   alt={dish.imageAlt}

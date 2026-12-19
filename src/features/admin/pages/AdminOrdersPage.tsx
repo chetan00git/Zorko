@@ -163,6 +163,8 @@ export function AdminOrdersPage() {
     searchQuery,
     selectedOrderId,
   });
+  const realtimeDebounceRef = useRef<number | null>(null);
+  const realtimeRequestSeqRef = useRef(0);
 
   useEffect(() => {
     latestQueryRef.current = {
@@ -261,7 +263,7 @@ export function AdminOrdersPage() {
     };
   }, [page, statusFilter, typeFilter, searchQuery]);
 
-  // Supabase Realtime subscription on orders table
+  // Supabase Realtime subscription on orders table (debounced so 50 concurrent order bursts coalesce cleanly)
   useEffect(() => {
     const client = getSupabaseClient();
     const channel = client
@@ -270,32 +272,47 @@ export function AdminOrdersPage() {
         'postgres_changes',
         { event: '*', schema: 'public', table: 'orders' },
         (payload) => {
-          const current = latestQueryRef.current;
-          void fetchAdminOrdersPage({
-            page: current.page,
-            pageSize: ORDERS_PAGE_SIZE,
-            status: current.statusFilter,
-            orderType: current.typeFilter,
-            searchQuery: current.searchQuery,
-          })
-            .then((result) => {
-              setOrders(result.orders);
-              setTotalCount(result.totalCount);
-            })
-            .catch(() => {
-              // Preserve visible orders if a background realtime sync hits a transient network error
-            });
-
           const changedOrderId =
             (payload.new as { id?: string } | null)?.id ??
             (payload.old as { id?: string } | null)?.id;
-          if (changedOrderId && current.selectedOrderId === changedOrderId) {
-            void fetchOrderStatusHistory(changedOrderId)
-              .then((rows) => setHistory(rows))
-              .catch(() => {
-                // Keep existing history visible on transient error
-              });
+
+          if (realtimeDebounceRef.current !== null) {
+            window.clearTimeout(realtimeDebounceRef.current);
           }
+
+          realtimeDebounceRef.current = window.setTimeout(() => {
+            realtimeDebounceRef.current = null;
+            const current = latestQueryRef.current;
+            const requestSeq = ++realtimeRequestSeqRef.current;
+
+            void fetchAdminOrdersPage({
+              page: current.page,
+              pageSize: ORDERS_PAGE_SIZE,
+              status: current.statusFilter,
+              orderType: current.typeFilter,
+              searchQuery: current.searchQuery,
+            })
+              .then((result) => {
+                if (requestSeq !== realtimeRequestSeqRef.current) return;
+                setOrders(result.orders);
+                setTotalCount(result.totalCount);
+              })
+              .catch(() => {
+                // Preserve visible orders if a background realtime sync hits a transient network error
+              });
+
+            if (changedOrderId && current.selectedOrderId === changedOrderId) {
+              void fetchOrderStatusHistory(changedOrderId)
+                .then((rows) => {
+                  if (requestSeq === realtimeRequestSeqRef.current) {
+                    setHistory(rows);
+                  }
+                })
+                .catch(() => {
+                  // Keep existing history visible on transient error
+                });
+            }
+          }, 300);
         },
       )
       .subscribe((status) => {
@@ -307,6 +324,10 @@ export function AdminOrdersPage() {
       });
 
     return () => {
+      if (realtimeDebounceRef.current !== null) {
+        window.clearTimeout(realtimeDebounceRef.current);
+        realtimeDebounceRef.current = null;
+      }
       void client.removeChannel(channel);
     };
   }, []);
@@ -328,8 +349,15 @@ export function AdminOrdersPage() {
     [orders, selectedOrderId],
   );
 
-  const loadHistory = async (orderId: string) => {
+  const loadHistory = async (orderId: string, scrollOnMobile = false) => {
     setSelectedOrderId(orderId);
+    if (scrollOnMobile && typeof window !== 'undefined' && window.innerWidth < 1024) {
+      window.requestAnimationFrame(() => {
+        document
+          .getElementById('admin-order-details-panel')
+          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
     setHistoryLoading(true);
     try {
       const rows = await fetchOrderStatusHistory(orderId);
@@ -452,7 +480,7 @@ export function AdminOrdersPage() {
               setPage(1);
             }}
             placeholder="Order #, customer name, or phone..."
-            className="min-h-10 w-full rounded-xl border border-[var(--color-border-strong)] bg-surface-light/50 py-2 pr-3 pl-9 text-sm text-brand-dark focus:border-brand-gold focus:bg-white focus:outline-none"
+            className="min-h-10 w-full rounded-xl border border-[var(--color-border-strong)] bg-surface-light/50 py-2 pr-3 pl-9 text-base text-brand-dark focus:border-brand-gold focus:bg-white focus:outline-none sm:text-sm"
           />
         </div>
 
@@ -467,7 +495,7 @@ export function AdminOrdersPage() {
               setStatusFilter(e.target.value as 'all' | OrderStatus);
               setPage(1);
             }}
-            className="min-h-10 w-full rounded-xl border border-[var(--color-border-strong)] bg-surface-light/50 px-3 py-2 text-sm text-brand-dark focus:border-brand-gold focus:bg-white focus:outline-none"
+            className="min-h-10 w-full rounded-xl border border-[var(--color-border-strong)] bg-surface-light/50 px-3 py-2 text-base text-brand-dark focus:border-brand-gold focus:bg-white focus:outline-none sm:text-sm"
           >
             <option value="all">All Statuses</option>
             {ORDER_STATUS_OPTIONS.map((st) => (
@@ -489,7 +517,7 @@ export function AdminOrdersPage() {
               setTypeFilter(e.target.value as 'all' | AdminOrder['orderType']);
               setPage(1);
             }}
-            className="min-h-10 w-full rounded-xl border border-[var(--color-border-strong)] bg-surface-light/50 px-3 py-2 text-sm text-brand-dark focus:border-brand-gold focus:bg-white focus:outline-none"
+            className="min-h-10 w-full rounded-xl border border-[var(--color-border-strong)] bg-surface-light/50 px-3 py-2 text-base text-brand-dark focus:border-brand-gold focus:bg-white focus:outline-none sm:text-sm"
           >
             <option value="all">All Order Types</option>
             <option value="dine_in">Dine-in</option>
@@ -623,7 +651,7 @@ export function AdminOrdersPage() {
                       variant="ghost"
                       size="sm"
                       leftIcon={<History className="size-3.5" />}
-                      onClick={() => void loadHistory(order.id)}
+                      onClick={() => void loadHistory(order.id, true)}
                       className="ml-auto"
                     >
                       Details
@@ -668,7 +696,10 @@ export function AdminOrdersPage() {
           </div>
 
           {/* Order Detail & Audit Panel */}
-          <aside className="rounded-[var(--radius-card)] border border-[var(--color-border-subtle)] bg-white p-5 shadow-2xs lg:sticky lg:top-24 lg:col-span-5">
+          <aside
+            id="admin-order-details-panel"
+            className="scroll-mt-20 rounded-[var(--radius-card)] border border-[var(--color-border-subtle)] bg-white p-5 shadow-2xs lg:sticky lg:top-24 lg:col-span-5"
+          >
             {!selectedOrder ? (
               <p className="py-10 text-center text-sm text-ink-muted">
                 Select <strong>Details</strong> on any order to view item snapshots, delivery

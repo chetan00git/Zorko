@@ -41,7 +41,7 @@ export function HeroSection() {
         aria-hidden="true"
       />
 
-      <Container className="py-20 sm:py-28 lg:py-32">
+      <Container className="flex min-h-[25rem] items-center py-12 sm:min-h-[29rem] sm:py-16 lg:min-h-[33rem] lg:py-20">
         <div className="max-w-xl">
           <span className="inline-flex items-center gap-2 rounded-full border border-brand-gold/35 bg-brand-gold/15 px-3.5 py-1 text-xs font-semibold tracking-wider text-brand-gold uppercase">
             <Leaf className="size-3.5 shrink-0" aria-hidden="true" />
@@ -50,7 +50,7 @@ export function HeroSection() {
 
           <h1
             id="hero-heading"
-            className="mt-4 font-display text-5xl leading-[1.08] font-bold tracking-wide text-white sm:text-6xl lg:text-7xl"
+            className="mt-4 font-display text-4xl leading-[1.08] font-bold tracking-wide text-white sm:text-6xl lg:text-7xl"
           >
             {APP_CONFIG.brandName}
           </h1>

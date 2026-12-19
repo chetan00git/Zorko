@@ -3,10 +3,14 @@ import aboutRestaurantImg from '@/assets/images/about-restaurant.jpg';
 import { Container } from '@/components/ui';
 import { APP_CONFIG } from '@/services';
 
+export interface MenuHeroBannerProps {
+  isLiveCatalog?: boolean;
+}
+
 /**
  * Compact food-photography banner introducing the Menu page.
  */
-export function MenuHeroBanner() {
+export function MenuHeroBanner({ isLiveCatalog = false }: MenuHeroBannerProps) {
   return (
     <section
       aria-labelledby="menu-page-heading"
@@ -26,7 +30,7 @@ export function MenuHeroBanner() {
         aria-hidden="true"
       />
 
-      <Container className="py-12 sm:py-16">
+      <Container className="py-9 sm:py-14">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-xl">
             <span className="inline-flex items-center gap-2 rounded-full border border-brand-gold/35 bg-brand-gold/15 px-3.5 py-1 text-xs font-semibold tracking-wider text-brand-gold uppercase">
@@ -46,13 +50,15 @@ export function MenuHeroBanner() {
             </p>
           </div>
 
-          <div className="inline-flex max-w-sm items-start gap-2 rounded-xl border border-brand-gold/30 bg-brand-dark/80 px-3.5 py-2.5 text-xs text-[var(--color-text-on-dark-muted)]">
-            <Info className="mt-0.5 size-4 shrink-0 text-brand-gold" aria-hidden="true" />
-            <span>
-              Sample menu preview — prices and availability shown are illustrative placeholders
-              until live menu sync is enabled.
-            </span>
-          </div>
+          {!isLiveCatalog && (
+            <div className="inline-flex max-w-sm items-start gap-2 rounded-xl border border-brand-gold/30 bg-brand-dark/80 px-3.5 py-2.5 text-xs text-[var(--color-text-on-dark-muted)]">
+              <Info className="mt-0.5 size-4 shrink-0 text-brand-gold" aria-hidden="true" />
+              <span>
+                Sample menu preview — prices and availability shown are illustrative placeholders
+                until live menu sync is enabled.
+              </span>
+            </div>
+          )}
         </div>
       </Container>
     </section>

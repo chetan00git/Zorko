@@ -16,7 +16,7 @@ export function CartToast({ message, onViewCart, onDismiss }: CartToastProps) {
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-x-4 bottom-5 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-brand-gold/40 bg-brand-dark px-4 py-3 text-xs font-medium text-white shadow-[var(--shadow-header)] sm:text-sm"
+      className="fixed inset-x-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-brand-gold/40 bg-brand-dark px-4 py-3 text-xs font-medium text-white shadow-[var(--shadow-header)] sm:text-sm"
     >
       <span className="min-w-0 truncate">{message}</span>
 

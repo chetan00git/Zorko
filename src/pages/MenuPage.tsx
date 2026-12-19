@@ -27,10 +27,23 @@ function resolveInitialCategory(
   availableCategories: readonly MenuCategoryFilter[],
 ): MenuCategoryFilter {
   if (!param) return 'All';
-  const match = availableCategories.find(
-    (category) => category.toLowerCase() === param.trim().toLowerCase(),
+  const target = param.trim().toLowerCase();
+  const exact = availableCategories.find(
+    (category) => category.toLowerCase() === target,
   );
-  return match ?? 'All';
+  if (exact) return exact;
+  if (target === 'beverages') {
+    const beverageMatch = availableCategories.find((category) =>
+      ['mojito', 'beverage', 'drink', 'refresher', 'shake', 'tea', 'coffee'].some((kw) =>
+        category.toLowerCase().includes(kw),
+      ),
+    );
+    if (beverageMatch) return beverageMatch;
+  }
+  const partial = availableCategories.find((category) =>
+    category.toLowerCase().includes(target),
+  );
+  return partial ?? 'All';
 }
 
 /**
@@ -45,6 +58,7 @@ export function MenuPage() {
 
   const [categories, setCategories] = useState<readonly MenuCategoryFilter[]>(MENU_CATEGORIES);
   const [menuItems, setMenuItems] = useState<readonly MenuItem[]>(SAMPLE_MENU_ITEMS);
+  const [isLiveCatalog, setIsLiveCatalog] = useState(false);
   const [activeCategory, setActiveCategory] = useState<MenuCategoryFilter>(() =>
     resolveInitialCategory(searchParams.get('category'), MENU_CATEGORIES),
   );
@@ -58,6 +72,7 @@ export function MenuPage() {
       if (cancelled || !liveCatalog) return;
       setCategories(liveCatalog.categories);
       setMenuItems(liveCatalog.items);
+      setIsLiveCatalog(true);
       const paramCat = searchParams.get('category');
       if (paramCat) {
         setActiveCategory(resolveInitialCategory(paramCat, liveCatalog.categories));
@@ -131,11 +146,11 @@ export function MenuPage() {
   };
 
   return (
-    <div className="bg-surface-light pb-16 sm:pb-24">
-      <MenuHeroBanner />
+    <div className="bg-surface-light pb-14 sm:pb-20">
+      <MenuHeroBanner isLiveCatalog={isLiveCatalog} />
 
-      <section aria-label="Menu catalog" className="pt-8 sm:pt-10">
-        <Container className="space-y-6">
+      <section aria-label="Menu catalog" className="pt-6 sm:pt-9">
+        <Container className="space-y-5 sm:space-y-6">
           {!isOnline && (
             <div
               role="status"
@@ -164,6 +179,7 @@ export function MenuPage() {
             onResetFilters={handleResetFilters}
             totalResults={filteredItems.length}
             totalItems={menuItems.length}
+            isLiveCatalog={isLiveCatalog}
           />
 
           {filteredItems.length === 0 ? (
@@ -173,7 +189,7 @@ export function MenuPage() {
               onReset={handleResetFilters}
             />
           ) : (
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:gap-6">
               {filteredItems.map((item) => (
                 <MenuItemCard
                   key={item.id}

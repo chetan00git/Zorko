@@ -3,14 +3,22 @@ import burgerOgImg from '@/assets/images/burger-og.webp';
 import chineseManchurianImg from '@/assets/images/chinese-manchurian.webp';
 import chineseNoodlesImg from '@/assets/images/chinese-noodles.webp';
 import friesPeriPeriImg from '@/assets/images/fries-peri-peri.webp';
+import garlicBreadImg from '@/assets/images/garlic-bread.webp';
+import hotCoffeeImg from '@/assets/images/hot-coffee.webp';
+import iceTeaImg from '@/assets/images/ice-tea.webp';
 import kulhadPizzaImg from '@/assets/images/kulhad-pizza.webp';
 import milkshakeClassicImg from '@/assets/images/milkshake-classic.webp';
 import momosCrispyImg from '@/assets/images/momos-crispy.webp';
 import momosSteamedImg from '@/assets/images/momos-steamed.webp';
+import nachosSalsaImg from '@/assets/images/nachos-salsa.webp';
+import partyFeastImg from '@/assets/images/party-feast.jpg';
 import pastaCreamyImg from '@/assets/images/pasta-creamy.webp';
 import pizzaClassicImg from '@/assets/images/pizza-classic.webp';
 import pizzaExoticaImg from '@/assets/images/pizza-exotica.webp';
 import pizzaPaneerBbqImg from '@/assets/images/pizza-paneer-bbq.webp';
+import sandwichGrilledImg from '@/assets/images/sandwich-grilled.webp';
+import sizzlingBrownieImg from '@/assets/images/sizzling-brownie.webp';
+import wrapVegImg from '@/assets/images/wrap-veg.webp';
 import type {
   MenuAddonOption,
   MenuCategoryFilter,
@@ -75,36 +83,152 @@ interface DbSettingsRow {
   opening_hours: unknown;
 }
 
-function resolveFallbackImage(name: string, category: string): {
+export function resolveFallbackImage(name: string, category: string): {
   image: string;
   imageFit: 'cover' | 'contain';
 } {
   const lowerName = name.toLowerCase();
   const lowerCat = category.toLowerCase();
 
-  if (lowerName.includes('kulhad')) return { image: kulhadPizzaImg, imageFit: 'contain' };
-  if (lowerName.includes('corn')) return { image: pizzaExoticaImg, imageFit: 'contain' };
-  if (lowerName.includes('paneer') || lowerName.includes('capsicum')) {
-    return { image: pizzaPaneerBbqImg, imageFit: 'contain' };
+  // Drinks & desserts first to prevent burger/brownie/kulhad keyword collisions
+  if (lowerCat.includes('ice tea') || lowerName.includes('ice tea')) {
+    return { image: iceTeaImg, imageFit: 'contain' };
   }
-  if (lowerCat.includes('pizza')) return { image: pizzaClassicImg, imageFit: 'contain' };
-  if (lowerCat.includes('burger')) return { image: burgerOgImg, imageFit: 'contain' };
-  if (lowerName.includes('crispy') || lowerName.includes('fried')) {
-    return { image: momosCrispyImg, imageFit: 'contain' };
-  }
-  if (lowerCat.includes('momo')) return { image: momosSteamedImg, imageFit: 'contain' };
-  if (lowerCat.includes('pasta')) return { image: pastaCreamyImg, imageFit: 'contain' };
-  if (lowerName.includes('manchurian')) return { image: chineseManchurianImg, imageFit: 'contain' };
-  if (lowerCat.includes('chinese') || lowerName.includes('noodle')) {
-    return { image: chineseNoodlesImg, imageFit: 'contain' };
-  }
-  if (lowerName.includes('shake') || lowerName.includes('coffee')) {
+  if (lowerCat.includes('milk shake') || lowerCat.includes('milkshake') || lowerName.includes('shake')) {
     return { image: milkshakeClassicImg, imageFit: 'contain' };
   }
-  if (lowerCat.includes('beverage') || lowerName.includes('mojito')) {
+  if (lowerCat.includes('cold coffee') || lowerName.includes('cold coffee')) {
+    return { image: milkshakeClassicImg, imageFit: 'contain' };
+  }
+  if (
+    lowerCat.includes('hot') ||
+    lowerName.includes('hot coffee') ||
+    lowerName.includes('chai') ||
+    lowerName.includes('hot chocolate')
+  ) {
+    return { image: hotCoffeeImg, imageFit: 'contain' };
+  }
+  if (
+    lowerCat.includes('mojito') ||
+    lowerCat.includes('beverage') ||
+    lowerName.includes('mojito') ||
+    lowerName.includes('lime soda')
+  ) {
     return { image: beveragesMojitoImg, imageFit: 'cover' };
   }
-  if (lowerName.includes('fries')) return { image: friesPeriPeriImg, imageFit: 'contain' };
+  if (lowerCat.includes('dessert') || lowerName.includes('brownie') || lowerName.includes('mud pie')) {
+    return { image: sizzlingBrownieImg, imageFit: 'contain' };
+  }
+
+  // Combos & party packages
+  if (
+    lowerCat.includes('combo') ||
+    lowerCat.includes('party') ||
+    lowerCat.includes('package') ||
+    lowerName.includes('package') ||
+    lowerName.includes('make a meal')
+  ) {
+    return { image: partyFeastImg, imageFit: 'cover' };
+  }
+
+  // Kulhad specialties
+  if (lowerCat.includes('kulhad') || lowerName.includes('kulhad')) {
+    return { image: kulhadPizzaImg, imageFit: 'contain' };
+  }
+
+  // Sides, wraps, sandwiches & breads
+  if (lowerCat.includes('nacho') || lowerName.includes('nacho')) {
+    return { image: nachosSalsaImg, imageFit: 'contain' };
+  }
+  if (lowerCat.includes('fries') || lowerName.includes('fries')) {
+    return { image: friesPeriPeriImg, imageFit: 'contain' };
+  }
+  if (lowerCat.includes('wrap') || lowerName.includes('wrap')) {
+    return { image: wrapVegImg, imageFit: 'contain' };
+  }
+  if (
+    lowerCat.includes('garlic bread') ||
+    lowerCat.includes('special bun') ||
+    lowerName.includes('garlic bread') ||
+    lowerName.includes('bun')
+  ) {
+    return { image: garlicBreadImg, imageFit: 'contain' };
+  }
+  if (
+    lowerCat.includes('sandwich') ||
+    lowerCat.includes('panini') ||
+    lowerCat.includes('toastie') ||
+    lowerName.includes('sandwich') ||
+    lowerName.includes('panini') ||
+    lowerName.includes('toast')
+  ) {
+    return { image: sandwichGrilledImg, imageFit: 'contain' };
+  }
+
+  // Momos, rolls & Chinese dishes
+  if (lowerCat.includes('momo') || lowerName.includes('momo') || lowerName.includes('roll')) {
+    if (
+      lowerName.includes('kurkure') ||
+      lowerName.includes('crispy') ||
+      lowerName.includes('fried') ||
+      lowerName.includes('roll')
+    ) {
+      return { image: momosCrispyImg, imageFit: 'contain' };
+    }
+    return { image: momosSteamedImg, imageFit: 'contain' };
+  }
+  if (
+    lowerCat.includes('starter') ||
+    lowerName.includes('manchurian') ||
+    lowerName.includes('chilli paneer') ||
+    lowerName.includes('dragon') ||
+    lowerName.includes('honey chilli') ||
+    lowerName.includes('crispy corn') ||
+    lowerName.includes('stir fried') ||
+    lowerName.includes('chopsuey')
+  ) {
+    return { image: chineseManchurianImg, imageFit: 'contain' };
+  }
+  if (
+    lowerCat.includes('noodle') ||
+    lowerCat.includes('rice') ||
+    lowerCat.includes('chinese') ||
+    lowerName.includes('noodle') ||
+    lowerName.includes('rice')
+  ) {
+    return { image: chineseNoodlesImg, imageFit: 'contain' };
+  }
+
+  // Pasta & burgers
+  if (
+    lowerCat.includes('pasta') ||
+    lowerName.includes('pasta') ||
+    lowerName.includes('alfredo') ||
+    lowerName.includes('arrabbiata') ||
+    lowerName.includes('rosey')
+  ) {
+    return { image: pastaCreamyImg, imageFit: 'contain' };
+  }
+  if (lowerCat.includes('burger') || lowerName.includes('burger')) {
+    return { image: burgerOgImg, imageFit: 'contain' };
+  }
+
+  // Pizzas
+  if (lowerName.includes('corn')) {
+    return { image: pizzaExoticaImg, imageFit: 'contain' };
+  }
+  if (lowerName.includes('paneer') || lowerName.includes('capsicum') || lowerName.includes('barbeque')) {
+    return { image: pizzaPaneerBbqImg, imageFit: 'contain' };
+  }
+  if (
+    lowerCat.includes('pizza') ||
+    lowerName.includes('pizza') ||
+    lowerName.includes('margherita') ||
+    lowerName.includes('xplod') ||
+    lowerName.includes('sicilia')
+  ) {
+    return { image: pizzaClassicImg, imageFit: 'contain' };
+  }
 
   return { image: pizzaClassicImg, imageFit: 'contain' };
 }

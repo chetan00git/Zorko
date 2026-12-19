@@ -11,6 +11,7 @@ export interface MenuControlsBarProps {
   onResetFilters: () => void;
   totalResults: number;
   totalItems: number;
+  isLiveCatalog?: boolean;
 }
 
 /**
@@ -25,6 +26,7 @@ export function MenuControlsBar({
   onResetFilters,
   totalResults,
   totalItems,
+  isLiveCatalog = false,
 }: MenuControlsBarProps) {
   return (
     <div className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--color-border-subtle)] bg-white p-4 shadow-xs sm:p-5">
@@ -44,7 +46,7 @@ export function MenuControlsBar({
             value={searchQuery}
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="Search dishes by name (e.g. Pizza, Momos, Mojito)..."
-            className="min-h-11 w-full rounded-full border border-[var(--color-border-strong)] bg-surface-light/60 py-2 pr-10 pl-10 text-sm text-brand-dark placeholder:text-ink-muted/80 focus:border-brand-gold focus:bg-white focus:outline-none"
+            className="min-h-11 w-full rounded-full border border-[var(--color-border-strong)] bg-surface-light/60 py-2 pr-10 pl-10 text-base text-brand-dark placeholder:text-ink-muted/80 focus:border-brand-gold focus:bg-white focus:outline-none sm:text-sm"
           />
           {searchQuery && (
             <button
@@ -72,7 +74,7 @@ export function MenuControlsBar({
               id="menu-sort"
               value={sortOrder}
               onChange={(event) => onSortChange(event.target.value as MenuSortOption)}
-              className="min-h-11 w-full cursor-pointer appearance-none rounded-full border border-[var(--color-border-strong)] bg-surface-light/60 py-2 pr-8 pl-10 text-sm font-medium text-brand-dark focus:border-brand-gold focus:bg-white focus:outline-none"
+              className="min-h-11 w-full cursor-pointer appearance-none rounded-full border border-[var(--color-border-strong)] bg-surface-light/60 py-2 pr-8 pl-10 text-base font-medium text-brand-dark focus:border-brand-gold focus:bg-white focus:outline-none sm:text-sm"
             >
               <option value="featured">Sort: Featured</option>
               <option value="price-asc">Price: Low to High</option>
@@ -95,7 +97,7 @@ export function MenuControlsBar({
 
       <p className="text-xs font-medium text-ink-muted" aria-live="polite">
         Showing <span className="font-bold text-brand-dark">{totalResults}</span> of {totalItems}{' '}
-        sample items
+        {isLiveCatalog ? 'dishes' : 'sample items'}
       </p>
     </div>
   );

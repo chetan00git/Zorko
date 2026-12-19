@@ -2,6 +2,7 @@ export { APP_CONFIG, PRICING_CONFIG } from './config';
 export {
   fetchPublicMenuCatalog,
   fetchPublicRestaurantSettings,
+  resolveFallbackImage,
   type LiveMenuCatalogResult,
 } from './menuService';
 export { submitOrder } from './orderService';

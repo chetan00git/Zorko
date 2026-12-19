@@ -99,20 +99,20 @@ export function Navbar() {
       )}
     >
       <Container>
-        <div className="flex h-[var(--header-height)] items-center justify-between gap-3">
+        <div className="flex h-[var(--header-height)] items-center justify-between gap-2 sm:gap-3">
           {/* Brand Wordmark */}
           <Link
             to="/"
             onClick={() => setOpenKey(null)}
-            className="group inline-flex shrink-0 items-center gap-2.5 rounded-lg py-1 text-white no-underline"
+            className="group inline-flex min-w-0 items-center gap-2 rounded-lg py-1 text-white no-underline sm:gap-2.5"
           >
             <span
-              className="flex size-9 items-center justify-center rounded-full bg-brand-gold text-brand-dark transition-transform duration-200 group-hover:scale-105"
+              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-gold text-brand-dark transition-transform duration-200 group-hover:scale-105 sm:size-9"
               aria-hidden="true"
             >
-              <UtensilsCrossed className="size-4.5" />
+              <UtensilsCrossed className="size-4 sm:size-4.5" />
             </span>
-            <span className="font-display text-[1.65rem] leading-none font-bold tracking-wide sm:text-[2rem]">
+            <span className="truncate font-display text-[1.35rem] leading-none font-bold tracking-wide sm:text-[1.8rem] lg:text-[2rem]">
               {APP_CONFIG.brandName}
             </span>
           </Link>

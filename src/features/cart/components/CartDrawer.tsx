@@ -116,7 +116,7 @@ export function CartDrawer() {
 
         {/* Footer Actions */}
         {items.length > 0 && (
-          <div className="border-t border-[var(--color-border-subtle)] bg-white p-4 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] sm:p-5">
+          <div className="border-t border-[var(--color-border-subtle)] bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(0,0,0,0.06)] sm:p-5">
             <CartOrderSummary totalItemCount={totalItemCount} subtotal={subtotal} />
 
             <div className="mt-4 flex flex-col gap-2.5">

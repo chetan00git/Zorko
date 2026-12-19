@@ -94,6 +94,7 @@ export function CheckoutPage() {
     token: string;
     outcome: 'valid' | 'invalid' | 'error';
   } | null>(null);
+  const [manualOrderType, setManualOrderType] = useState<OrderType | null>(null);
   const [values, setValues] = useState<CheckoutFormValues>(INITIAL_VALUES);
   const [errors, setErrors] = useState<CheckoutFieldErrors>({});
   const [touched, setTouched] = useState<Partial<Record<keyof CheckoutFormValues, boolean>>>({});
@@ -117,8 +118,29 @@ export function CheckoutPage() {
       qrCheckResult?.token === qrSession.token &&
       qrCheckResult.outcome === 'valid',
   );
+
+  const isOrderTypeDisabled = (type: OrderType): boolean => {
+    if (!restaurantSettings) return false;
+    if (type === 'dine-in') return !restaurantSettings.dineInEnabled;
+    if (type === 'takeaway') return !restaurantSettings.takeawayEnabled;
+    return !restaurantSettings.deliveryEnabled;
+  };
+
+  const resolvedOrderType: OrderType = (() => {
+    if (manualOrderType && !isOrderTypeDisabled(manualOrderType)) {
+      return manualOrderType;
+    }
+    if (isQrVerifiedValid && !isOrderTypeDisabled('dine-in')) {
+      return 'dine-in';
+    }
+    if (!isOrderTypeDisabled('delivery')) return 'delivery';
+    if (!isOrderTypeDisabled('takeaway')) return 'takeaway';
+    if (!isOrderTypeDisabled('dine-in')) return 'dine-in';
+    return 'delivery';
+  })();
+
   const dineInBlocked =
-    values.orderType === 'dine-in' && (!isQrVerifiedValid || isQrVerifying);
+    resolvedOrderType === 'dine-in' && (!isQrVerifiedValid || isQrVerifying);
 
   useEffect(() => {
     let cancelled = false;
@@ -157,18 +179,11 @@ export function CheckoutPage() {
 
   const hasNonServerItems = items.some((item) => !item.menuItemId || !item.variantId);
 
-  const isOrderTypeDisabled = (type: OrderType): boolean => {
-    if (!restaurantSettings) return false;
-    if (type === 'dine-in') return !restaurantSettings.dineInEnabled;
-    if (type === 'takeaway') return !restaurantSettings.takeawayEnabled;
-    return !restaurantSettings.deliveryEnabled;
-  };
-
   const updateField = <K extends keyof CheckoutFormValues>(
     field: K,
     value: CheckoutFormValues[K],
   ) => {
-    const nextValues = { ...values, [field]: value };
+    const nextValues = { ...values, orderType: resolvedOrderType, [field]: value };
     setValues(nextValues);
     if (submitError) setSubmitError(null);
 
@@ -180,11 +195,15 @@ export function CheckoutPage() {
 
   const handleFieldBlur = (field: keyof CheckoutFormValues) => {
     setTouched((prev) => ({ ...prev, [field]: true }));
-    const fieldErrors = validateCheckoutForm(values, items.length);
+    const fieldErrors = validateCheckoutForm(
+      { ...values, orderType: resolvedOrderType },
+      items.length,
+    );
     setErrors((prev) => ({ ...prev, [field]: fieldErrors[field] }));
   };
 
   const handleOrderTypeChange = (nextType: OrderType) => {
+    setManualOrderType(nextType);
     setValues((prev) => ({ ...prev, orderType: nextType }));
     setSubmitError(null);
     setErrors((prev) => ({
@@ -215,7 +234,7 @@ export function CheckoutPage() {
       return;
     }
 
-    if (values.orderType === 'dine-in') {
+    if (resolvedOrderType === 'dine-in') {
       if (isQrVerifying) {
         setSubmitError('Please wait while we verify your table QR code with the server.');
         return;
@@ -232,14 +251,16 @@ export function CheckoutPage() {
     setSubmitError(null);
 
     const effectiveValues: CheckoutFormValues =
-      values.orderType === 'dine-in' && qrSession
+      resolvedOrderType === 'dine-in' && qrSession
         ? {
             ...values,
+            orderType: resolvedOrderType,
             tableQrToken: qrSession.token,
             tableIdentifier: qrSession.tableNumber ? String(qrSession.tableNumber) : '',
           }
         : {
             ...values,
+            orderType: resolvedOrderType,
             tableQrToken: '',
             tableIdentifier: '',
           };
@@ -476,7 +497,7 @@ export function CheckoutPage() {
 
                   <div className="grid gap-3 sm:grid-cols-3">
                     {ORDER_TYPES.map(({ value, label, description, icon: Icon }) => {
-                      const isSelected = values.orderType === value;
+                      const isSelected = resolvedOrderType === value;
                       const disabledOption = isOrderTypeDisabled(value);
                       const inputId = `order-type-${value}`;
                       return (
@@ -518,7 +539,7 @@ export function CheckoutPage() {
                 </fieldset>
 
                 {/* Conditional Fields: Dine-in (QR-Only) */}
-                {values.orderType === 'dine-in' && (
+                {resolvedOrderType === 'dine-in' && (
                   <div className="space-y-3 rounded-xl border border-[var(--color-border-subtle)] bg-surface-light/60 p-4">
                     {isQrVerifying ? (
                       <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -585,7 +606,7 @@ export function CheckoutPage() {
                 )}
 
                 {/* Conditional Info: Takeaway */}
-                {values.orderType === 'takeaway' && (
+                {resolvedOrderType === 'takeaway' && (
                   <div className="rounded-xl border border-[var(--color-border-subtle)] bg-surface-light/60 p-4 text-sm text-brand-dark">
                     <p className="font-semibold">Takeaway Counter Pickup</p>
                     <p className="mt-1 text-xs text-ink-muted">
@@ -596,7 +617,7 @@ export function CheckoutPage() {
                 )}
 
                 {/* Conditional Fields: Home Delivery */}
-                {values.orderType === 'delivery' && (
+                {resolvedOrderType === 'delivery' && (
                   <div className="space-y-4 rounded-xl border border-[var(--color-border-subtle)] bg-surface-light/60 p-4">
                     <div>
                       <label
@@ -713,19 +734,26 @@ export function CheckoutPage() {
                   variant="primary"
                   size="lg"
                   fullWidth
-                  disabled={isSubmitting || !isOnline || dineInBlocked}
+                  disabled={
+                    isSubmitting ||
+                    !isOnline ||
+                    dineInBlocked ||
+                    isOrderTypeDisabled(resolvedOrderType)
+                  }
                   isLoading={isSubmitting}
                   leftIcon={<ShoppingBag className="size-4" />}
                 >
                   {!isOnline
                     ? 'Internet Required to Place Order'
-                    : values.orderType === 'dine-in' && isQrVerifying
-                      ? 'Verifying Table QR...'
-                      : values.orderType === 'dine-in' && !isQrVerifiedValid
-                        ? 'Scan Table QR to Place Dine In Order'
-                        : isSubmitting
-                          ? 'Placing Order...'
-                          : 'Place Order'}
+                    : isOrderTypeDisabled(resolvedOrderType)
+                      ? 'Selected Order Type Unavailable'
+                      : resolvedOrderType === 'dine-in' && isQrVerifying
+                        ? 'Verifying Table QR...'
+                        : resolvedOrderType === 'dine-in' && !isQrVerifiedValid
+                          ? 'Scan Table QR to Place Dine In Order'
+                          : isSubmitting
+                            ? 'Placing Order...'
+                            : 'Place Order'}
                 </Button>
               </form>
 
@@ -757,7 +785,7 @@ export function CheckoutPage() {
                   <CartOrderSummary
                     totalItemCount={totalItemCount}
                     subtotal={subtotal}
-                    orderType={values.orderType}
+                    orderType={resolvedOrderType}
                     restaurantSettings={restaurantSettings}
                     tone="dark"
                   />
