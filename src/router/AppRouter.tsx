@@ -30,6 +30,11 @@ const AdminOrdersPage = lazy(() =>
 const AdminMenuPage = lazy(() =>
   import('@/features/admin/pages/AdminMenuPage').then((m) => ({ default: m.AdminMenuPage })),
 );
+const AdminMenuScannerPage = lazy(() =>
+  import('@/features/admin/pages/AdminMenuScannerPage').then((m) => ({
+    default: m.AdminMenuScannerPage,
+  })),
+);
 const AdminImagesPage = lazy(() =>
   import('@/features/admin/pages/AdminImagesPage').then((m) => ({ default: m.AdminImagesPage })),
 );
@@ -96,6 +101,7 @@ export function AppRouter() {
               <Route index element={<AdminOverviewPage />} />
               <Route path="orders" element={<AdminOrdersPage />} />
               <Route path="menu" element={<AdminMenuPage />} />
+              <Route path="menu-scanner" element={<AdminMenuScannerPage />} />
               <Route path="images" element={<AdminImagesPage />} />
               <Route path="tables" element={<AdminTablesPage />} />
               <Route path="reservations" element={<AdminReservationsPage />} />

@@ -169,3 +169,68 @@ export interface AdminStorageImage {
   sizeBytes: number | null;
   createdAt: string | null;
 }
+
+export interface RawScannedMenuVariant {
+  name: string;
+  price: number | null;
+  uncertain: boolean;
+}
+
+export interface RawScannedMenuDish {
+  categoryName: string;
+  name: string;
+  description: string;
+  variants: RawScannedMenuVariant[];
+  warnings: string[];
+  needsReview: boolean;
+  sourcePageIndex: number;
+}
+
+export interface ScanMenuPageResult {
+  pageIndex: number;
+  rawText: string;
+  detectedCategories: string[];
+  items: RawScannedMenuDish[];
+  pageWarnings: string[];
+}
+
+export interface ScannedMenuVariantDraft {
+  clientId: string;
+  name: string;
+  priceInput: string;
+  uncertain: boolean;
+}
+
+export interface ScannedMenuDishDraft {
+  clientId: string;
+  selected: boolean;
+  categoryName: string;
+  name: string;
+  description: string;
+  isVegetarian: boolean;
+  isAvailable: boolean;
+  variants: ScannedMenuVariantDraft[];
+  ocrWarnings: string[];
+  sourcePageIndex: number;
+}
+
+export interface ApprovedMenuImportItem {
+  categoryName: string;
+  name: string;
+  description: string;
+  isVegetarian: boolean;
+  isAvailable: boolean;
+  variants: Array<{
+    name: string;
+    price: number;
+  }>;
+}
+
+export interface ImportScannedMenuResult {
+  importedCount: number;
+  skippedDuplicatesCount: number;
+  createdCategoriesCount: number;
+  reusedCategoriesCount: number;
+  importedItems: Array<{ id: string; name: string; categoryName: string }>;
+  skippedItems: Array<{ name: string; categoryName: string; reason: string }>;
+}
