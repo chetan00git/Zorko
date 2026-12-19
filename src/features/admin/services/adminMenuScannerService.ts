@@ -23,8 +23,8 @@ export {
   type EvaluatedDraftState,
 };
 
-const MAX_NORMALIZED_DIMENSION_PX = 1800;
-const TARGET_NORMALIZED_MAX_BYTES = 350 * 1024; // 350 KB fast upload/inference threshold
+const MAX_NORMALIZED_DIMENSION_PX = 1400;
+const TARGET_NORMALIZED_MAX_BYTES = 220 * 1024; // Normalize large photos/PNGs/WebP into fast 1400px JPEGs
 
 function loadBrowserImageElement(objectUrl: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -90,14 +90,7 @@ export async function prepareMenuPhotoForScan(file: File): Promise<File> {
     ctx.drawImage(img, 0, 0, width, height);
 
     const baseName = file.name.replace(/\.[^/.]+$/, '') || 'menu-page';
-    if (isWebp && !needsSizeCheck && scale === 1 && file.size <= TARGET_NORMALIZED_MAX_BYTES) {
-      const pngBlob = await canvasToBlob(canvas, 'image/png');
-      if (pngBlob.size <= 1.2 * 1024 * 1024) {
-        return new File([pngBlob], `${baseName}.png`, { type: 'image/png' });
-      }
-    }
-
-    const jpegBlob = await canvasToBlob(canvas, 'image/jpeg', 0.9);
+    const jpegBlob = await canvasToBlob(canvas, 'image/jpeg', 0.88);
     return new File([jpegBlob], `${baseName}.jpg`, { type: 'image/jpeg' });
   } finally {
     URL.revokeObjectURL(objectUrl);
@@ -139,6 +132,12 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function isRetryableGatewayStatus(error: unknown): boolean {
+  const errObj = error as { context?: Response } | null;
+  const status = errObj?.context?.status;
+  return status === 502 || status === 503 || status === 504;
+}
+
 export async function scanMenuImageWithAi(
   file: File,
   pageIndex: number,
@@ -146,13 +145,24 @@ export async function scanMenuImageWithAi(
   const client = getSupabaseClient();
   const preparedFile = await prepareMenuPhotoForScan(file);
 
-  const formData = new FormData();
-  formData.append('image', preparedFile, preparedFile.name);
-  formData.append('pageIndex', String(pageIndex));
+  const invokeScanOnce = async () => {
+    const formData = new FormData();
+    formData.append('image', preparedFile, preparedFile.name);
+    formData.append('pageIndex', String(pageIndex));
+    return client.functions.invoke<RawScanEdgeResponse>('scan-menu', {
+      body: formData,
+    });
+  };
 
-  let { data, error } = await client.functions.invoke<RawScanEdgeResponse>('scan-menu', {
-    body: formData,
-  });
+  let { data, error } = await invokeScanOnce();
+
+  // Automatic 1x warm-up retry when NVIDIA cold start triggers a transient 502/503/504
+  if (error && isRetryableGatewayStatus(error)) {
+    await sleep(2000);
+    const retryRes = await invokeScanOnce();
+    data = retryRes.data;
+    error = retryRes.error;
+  }
 
   if (error) {
     throw new Error(

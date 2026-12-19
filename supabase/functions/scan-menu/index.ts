@@ -13,9 +13,9 @@ const NVIDIA_NEMOTRON_PARSE_URL =
 const NVIDIA_NVCF_STATUS_BASE = 'https://api.nvcf.nvidia.com/v2/nvcf/pexec/status/';
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024; // 8 MB ceiling per menu photo
-const INITIAL_NVIDIA_TIMEOUT_MS = 35_000;
+const INITIAL_NVIDIA_TIMEOUT_MS = 95_000;
 const STATUS_POLL_TIMEOUT_MS = 15_000;
-const INTERNAL_POLL_BUDGET_MS = 28_000;
+const INTERNAL_POLL_BUDGET_MS = 25_000;
 const INTERNAL_POLL_INTERVAL_MS = 2_000;
 
 type SupportedImageMime = 'image/jpeg' | 'image/png' | 'image/webp';
@@ -74,11 +74,17 @@ async function fetchWithTimeout(
   }
 }
 
-function mapNvidiaHttpError(
-  req: Request,
-  status: number,
-): Response {
-  console.error('[scan-menu] NVIDIA API returned non-OK status:', status);
+async function mapNvidiaHttpError(req: Request, res: Response): Promise<Response> {
+  const status = res.status;
+  const reqId = res.headers.get('nvcf-reqid') ?? '';
+  const rawBody = await res.text().catch(() => '');
+  const compactDetail = rawBody.replace(/\s+/g, ' ').trim().slice(0, 180);
+
+  console.error('[scan-menu] NVIDIA API error:', {
+    status,
+    reqId: reqId || undefined,
+    detail: compactDetail || undefined,
+  });
 
   if (status === 401 || status === 403) {
     return jsonSecurityResponse(
@@ -109,9 +115,21 @@ function mapNvidiaHttpError(
       {
         success: false,
         error:
-          'NVIDIA Nemotron rejected this image format or size. Try converting the menu photo to PNG or JPG.',
+          'NVIDIA Nemotron rejected this image format or size. Try converting the menu photo to JPG.',
       },
       400,
+    );
+  }
+
+  if (status === 504) {
+    return jsonSecurityResponse(
+      req,
+      {
+        success: false,
+        error:
+          'NVIDIA Nemotron cloud gateway timed out (HTTP 504). The hosted NVIDIA service may be cold-starting or busy — click Retry or crop the photo into smaller sections.',
+      },
+      504,
     );
   }
 
@@ -131,7 +149,7 @@ async function pollNvcfStatusOnce(
 ): Promise<
   | { state: 'pending' }
   | { state: 'done'; payload: unknown }
-  | { state: 'error'; status: number; message?: string }
+  | { state: 'error'; res?: Response; message?: string }
 > {
   const safeId = encodeURIComponent(requestId);
   const res = await fetchWithTimeout(
@@ -151,14 +169,14 @@ async function pollNvcfStatusOnce(
   }
 
   if (!res.ok) {
-    return { state: 'error', status: res.status };
+    return { state: 'error', res };
   }
 
   let payload: unknown;
   try {
     payload = await res.json();
   } catch {
-    return { state: 'error', status: 502, message: 'Malformed JSON from NVIDIA status endpoint.' };
+    return { state: 'error', message: 'Malformed JSON from NVIDIA status endpoint.' };
   }
 
   const maybeStatus = (payload as { status?: unknown } | null)?.status;
@@ -244,7 +262,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   const contentType = (req.headers.get('Content-Type') ?? '').toLowerCase();
 
-  // Mode 1: Poll an async NVIDIA Cloud Function requestId without holding one connection too long
+  // Mode 1: Poll an async NVIDIA Cloud Function requestId if NVIDIA returns 202
   if (contentType.includes('application/json')) {
     const rateCheck = await enforceRateLimit(supabaseAdmin, req, {
       scope: 'scan-menu:poll',
@@ -292,10 +310,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
         );
       }
       if (pollResult.state === 'error') {
-        if (pollResult.message) {
-          return jsonSecurityResponse(req, { success: false, error: pollResult.message }, 502);
+        if (pollResult.res) {
+          return await mapNvidiaHttpError(req, pollResult.res);
         }
-        return mapNvidiaHttpError(req, pollResult.status);
+        return jsonSecurityResponse(
+          req,
+          { success: false, error: pollResult.message ?? 'NVIDIA status check failed.' },
+          502,
+        );
       }
       return respondWithParsedPayload(req, pollResult.payload, pageIndex);
     } catch (err) {
@@ -383,16 +405,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const ext = detectedMime === 'image/png' ? 'png' : detectedMime === 'image/webp' ? 'webp' : 'jpg';
   const upstreamForm = new FormData();
   upstreamForm.append('document', new Blob([imageBuffer], { type: detectedMime }), `menu-page.${ext}`);
-  upstreamForm.append(
-    'options',
-    new Blob([JSON.stringify({ decoding: { max_output_tokens: 4096 } })], {
-      type: 'application/json',
-    }),
-  );
+  upstreamForm.append('options', JSON.stringify({ decoding: { max_output_tokens: 2048 } }));
 
   let nvidiaResponse: Response;
   try {
-    // Request NVCF to hold up to 20s before falling back to async 202 polling
+    // Do NOT force NVCF-POLL-SECONDS on /v1/retrieval/* so NVIDIA uses its native gateway window
     nvidiaResponse = await fetchWithTimeout(
       NVIDIA_NEMOTRON_PARSE_URL,
       {
@@ -400,7 +417,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
         headers: {
           Authorization: `Bearer ${nvidiaApiKey}`,
           Accept: 'application/json',
-          'NVCF-POLL-SECONDS': '20',
         },
         body: upstreamForm,
       },
@@ -421,7 +437,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
     );
   }
 
-  // Handle async 202 Accepted cleanly via short internal poll + frontend continuation if needed
   if (nvidiaResponse.status === 202) {
     const reqId = nvidiaResponse.headers.get('nvcf-reqid')?.trim() ?? '';
     if (!/^[a-zA-Z0-9_-]{8,128}$/.test(reqId)) {
@@ -444,13 +459,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
           return respondWithParsedPayload(req, check.payload, pageIndex);
         }
         if (check.state === 'error') {
-          if (check.message) {
-            return jsonSecurityResponse(req, { success: false, error: check.message }, 502);
+          if (check.res) {
+            return await mapNvidiaHttpError(req, check.res);
           }
-          return mapNvidiaHttpError(req, check.status);
+          return jsonSecurityResponse(
+            req,
+            { success: false, error: check.message ?? 'NVIDIA status check failed.' },
+            502,
+          );
         }
       } catch {
-        // Keep trying within budget or hand off to client polling
         break;
       }
     }
@@ -463,7 +481,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   if (!nvidiaResponse.ok) {
-    return mapNvidiaHttpError(req, nvidiaResponse.status);
+    return await mapNvidiaHttpError(req, nvidiaResponse);
   }
 
   let nvidiaPayload: unknown;
