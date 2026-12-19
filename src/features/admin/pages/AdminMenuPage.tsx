@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   Check,
@@ -7,7 +6,6 @@ import {
   Image as ImageIcon,
   Layers,
   Plus,
-  ScanLine,
   Search,
   Tag,
   Trash2,
@@ -503,8 +501,8 @@ export function AdminMenuPage() {
           </p>
         </div>
 
-        {/* Sub-module Tabs + AI Menu Scanner Shortcut */}
-        <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Menu management sections">
+        {/* Sub-module Tabs */}
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Menu management sections">
           {(
             [
               { id: 'dishes', label: `Dishes & Variants (${items.length})`, icon: UtensilsCrossed },
@@ -529,13 +527,6 @@ export function AdminMenuPage() {
               <span>{label}</span>
             </button>
           ))}
-          <Link
-            to="/admin/menu-scanner"
-            className="inline-flex items-center gap-2 rounded-full bg-brand-orange px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-brand-orange-hover sm:text-sm"
-          >
-            <ScanLine className="size-4" aria-hidden="true" />
-            <span>AI Menu Scanner</span>
-          </Link>
         </div>
       </div>
 

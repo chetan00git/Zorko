@@ -471,12 +471,6 @@
     },
     "create-reservation": {
       "verify_jwt": false
-    },
-    "scan-menu": {
-      "verify_jwt": false
-    },
-    "import-scanned-menu": {
-      "verify_jwt": false
     }
   },
 

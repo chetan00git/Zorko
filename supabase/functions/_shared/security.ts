@@ -94,20 +94,13 @@ export function jsonSecurityResponse(
   });
 }
 
-export interface ValidateRequestSecurityOptions {
-  allowMultipart?: boolean;
-}
-
 /**
  * Enforces basic CSRF & Origin defense:
  * - Rejects unknown/insecure browser origins
- * - Requires `application/json` (or `multipart/form-data` when explicitly allowed)
+ * - Requires `application/json` Content-Type (blocking HTML form POST CSRF)
  * - Requires Supabase `apikey` or `Authorization` header (non-simple CORS request)
  */
-export function validateRequestSecurity(
-  req: Request,
-  options: ValidateRequestSecurityOptions = {},
-): string | null {
+export function validateRequestSecurity(req: Request): string | null {
   const origin = req.headers.get('Origin');
   if (origin && !isOriginAllowed(origin)) {
     return 'Request origin is not permitted.';
@@ -118,14 +111,9 @@ export function validateRequestSecurity(
     return 'Cross-site request rejected.';
   }
 
-  const contentType = (req.headers.get('Content-Type') ?? '').toLowerCase();
-  const isJson = contentType.includes('application/json');
-  const isMultipart = Boolean(options.allowMultipart) && contentType.includes('multipart/form-data');
-
-  if (!isJson && !isMultipart) {
-    return options.allowMultipart
-      ? 'Content-Type must be application/json or multipart/form-data.'
-      : 'Content-Type must be application/json.';
+  const contentType = req.headers.get('Content-Type') ?? '';
+  if (!contentType.toLowerCase().includes('application/json')) {
+    return 'Content-Type must be application/json.';
   }
 
   const hasApiKey = Boolean(req.headers.get('apikey')?.trim());
@@ -312,62 +300,6 @@ export async function resolveOptionalUserId(
 
   const { data } = await supabaseAdmin.auth.getUser(token);
   return data?.user?.id ?? null;
-}
-
-/**
- * Verifies an authenticated staff JWT and ensures `public.profiles.role`
- * is `admin` or `manager` before running privileged Edge Function actions.
- */
-export async function requireAdminOrManager(
-  req: Request,
-  supabaseAdmin: SupabaseClient,
-): Promise<
-  | { ok: true; userId: string; role: 'admin' | 'manager'; jwt: string }
-  | { ok: false; status: number; error: string }
-> {
-  const authHeader = req.headers.get('Authorization');
-  if (!authHeader?.startsWith('Bearer ')) {
-    return { ok: false, status: 401, error: 'Authentication required. Please sign in as admin.' };
-  }
-
-  const jwt = authHeader.slice(7).trim();
-  if (!jwt || jwt.split('.').length !== 3) {
-    return { ok: false, status: 401, error: 'Invalid authentication token.' };
-  }
-
-  const { data: userData, error: userError } = await supabaseAdmin.auth.getUser(jwt);
-  if (userError || !userData?.user) {
-    return {
-      ok: false,
-      status: 401,
-      error: 'Your admin session has expired. Please sign in again.',
-    };
-  }
-
-  const { data: profile, error: profileError } = await supabaseAdmin
-    .from('profiles')
-    .select('role')
-    .eq('id', userData.user.id)
-    .maybeSingle();
-
-  if (profileError || !profile) {
-    return {
-      ok: false,
-      status: 403,
-      error: 'Unable to verify staff permissions for this account.',
-    };
-  }
-
-  const role = (profile as { role?: string }).role;
-  if (role !== 'admin' && role !== 'manager') {
-    return {
-      ok: false,
-      status: 403,
-      error: 'Access denied: only admin or manager accounts can perform this action.',
-    };
-  }
-
-  return { ok: true, userId: userData.user.id, role, jwt };
 }
 
 export const ZodUuid = z
