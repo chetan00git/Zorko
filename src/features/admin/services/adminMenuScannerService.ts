@@ -23,8 +23,8 @@ export {
   type EvaluatedDraftState,
 };
 
-const MAX_NORMALIZED_DIMENSION_PX = 2200;
-const TARGET_NORMALIZED_MAX_BYTES = 4.5 * 1024 * 1024;
+const MAX_NORMALIZED_DIMENSION_PX = 1800;
+const TARGET_NORMALIZED_MAX_BYTES = 350 * 1024; // 350 KB fast upload/inference threshold
 
 function loadBrowserImageElement(objectUrl: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -90,14 +90,14 @@ export async function prepareMenuPhotoForScan(file: File): Promise<File> {
     ctx.drawImage(img, 0, 0, width, height);
 
     const baseName = file.name.replace(/\.[^/.]+$/, '') || 'menu-page';
-    if (isWebp && !needsSizeCheck && scale === 1) {
+    if (isWebp && !needsSizeCheck && scale === 1 && file.size <= TARGET_NORMALIZED_MAX_BYTES) {
       const pngBlob = await canvasToBlob(canvas, 'image/png');
-      if (pngBlob.size <= 7 * 1024 * 1024) {
+      if (pngBlob.size <= 1.2 * 1024 * 1024) {
         return new File([pngBlob], `${baseName}.png`, { type: 'image/png' });
       }
     }
 
-    const jpegBlob = await canvasToBlob(canvas, 'image/jpeg', 0.92);
+    const jpegBlob = await canvasToBlob(canvas, 'image/jpeg', 0.9);
     return new File([jpegBlob], `${baseName}.jpg`, { type: 'image/jpeg' });
   } finally {
     URL.revokeObjectURL(objectUrl);
@@ -122,12 +122,21 @@ async function extractEdgeFunctionErrorMessage(error: unknown, fallback: string)
 
 interface RawScanEdgeResponse {
   success?: boolean;
+  pending?: boolean;
+  requestId?: string;
   pageIndex?: number;
   rawText?: string;
   detectedCategories?: string[];
   items?: RawScannedMenuDish[];
   pageWarnings?: string[];
   error?: string;
+}
+
+const MAX_CLIENT_POLL_ATTEMPTS = 45;
+const CLIENT_POLL_DELAY_MS = 2500;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 export async function scanMenuImageWithAi(
@@ -141,7 +150,7 @@ export async function scanMenuImageWithAi(
   formData.append('image', preparedFile, preparedFile.name);
   formData.append('pageIndex', String(pageIndex));
 
-  const { data, error } = await client.functions.invoke<RawScanEdgeResponse>('scan-menu', {
+  let { data, error } = await client.functions.invoke<RawScanEdgeResponse>('scan-menu', {
     body: formData,
   });
 
@@ -151,8 +160,30 @@ export async function scanMenuImageWithAi(
     );
   }
 
-  if (!data?.success) {
-    throw new Error(data?.error ?? 'AI scanner returned an unexpected response.');
+  let attempts = 0;
+  while (data?.success && data.pending && data.requestId && attempts < MAX_CLIENT_POLL_ATTEMPTS) {
+    attempts += 1;
+    await sleep(CLIENT_POLL_DELAY_MS);
+    const pollRes = await client.functions.invoke<RawScanEdgeResponse>('scan-menu', {
+      body: { requestId: data.requestId, pageIndex },
+    });
+    data = pollRes.data;
+    error = pollRes.error;
+    if (error) {
+      throw new Error(
+        await extractEdgeFunctionErrorMessage(
+          error,
+          'Failed while checking NVIDIA AI scan progress.',
+        ),
+      );
+    }
+  }
+
+  if (!data?.success || data.pending) {
+    throw new Error(
+      data?.error ??
+        'NVIDIA Nemotron AI took too long to finish scanning this image. Please try a smaller or cropped photo.',
+    );
   }
 
   return {
