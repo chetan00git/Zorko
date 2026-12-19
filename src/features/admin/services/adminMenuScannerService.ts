@@ -98,13 +98,37 @@ export async function prepareMenuPhotoForScan(file: File): Promise<File> {
 }
 
 async function extractEdgeFunctionErrorMessage(error: unknown, fallback: string): Promise<string> {
-  const errObj = error as { context?: Response; message?: string } | null;
-  if (errObj?.context && typeof errObj.context.json === 'function') {
+  const errObj = error as { context?: Response; message?: string; name?: string } | null;
+  if (errObj?.context && typeof errObj.context.clone === 'function') {
+    const status = errObj.context.status;
     try {
-      const parsed = (await errObj.context.json()) as { error?: string };
-      if (parsed?.error) return parsed.error;
+      const rawText = (await errObj.context.clone().text()).trim();
+      if (rawText) {
+        try {
+          const parsed = JSON.parse(rawText) as {
+            error?: string;
+            message?: string;
+            detail?: string;
+          };
+          const jsonMsg = parsed?.error || parsed?.message || parsed?.detail;
+          if (typeof jsonMsg === 'string' && jsonMsg.trim()) {
+            return jsonMsg.trim();
+          }
+        } catch {
+          // Non-JSON gateway response (e.g. Supabase 504/502 proxy body)
+        }
+        const compact = rawText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+        if (compact) {
+          return status ? `Server error (HTTP ${status}): ${compact}` : compact;
+        }
+      }
+      if (status) {
+        return `Server error (HTTP ${status}). Please try again.`;
+      }
     } catch {
-      // Ignore non-JSON body
+      if (status) {
+        return `Server error (HTTP ${status}). Please try again.`;
+      }
     }
   }
   if (errObj?.message && !errObj.message.includes('non-2xx')) {
@@ -132,10 +156,11 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function isRetryableGatewayStatus(error: unknown): boolean {
+function isFastTransientGatewayError(error: unknown, elapsedMs: number): boolean {
+  if (elapsedMs > 15_000) return false;
   const errObj = error as { context?: Response } | null;
   const status = errObj?.context?.status;
-  return status === 502 || status === 503 || status === 504;
+  return status === 502 || status === 503;
 }
 
 export async function scanMenuImageWithAi(
@@ -154,11 +179,12 @@ export async function scanMenuImageWithAi(
     });
   };
 
+  const startedAt = Date.now();
   let { data, error } = await invokeScanOnce();
 
-  // Automatic 1x warm-up retry when NVIDIA cold start triggers a transient 502/503/504
-  if (error && isRetryableGatewayStatus(error)) {
-    await sleep(2000);
+  // Only retry fast 502/503 glitches; do not double-wait after a 45s timeout
+  if (error && isFastTransientGatewayError(error, Date.now() - startedAt)) {
+    await sleep(1500);
     const retryRes = await invokeScanOnce();
     data = retryRes.data;
     error = retryRes.error;

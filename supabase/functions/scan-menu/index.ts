@@ -13,7 +13,7 @@ const NVIDIA_NEMOTRON_PARSE_URL =
 const NVIDIA_NVCF_STATUS_BASE = 'https://api.nvcf.nvidia.com/v2/nvcf/pexec/status/';
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024; // 8 MB ceiling per menu photo
-const INITIAL_NVIDIA_TIMEOUT_MS = 95_000;
+const INITIAL_NVIDIA_TIMEOUT_MS = 45_000;
 const STATUS_POLL_TIMEOUT_MS = 15_000;
 const INTERNAL_POLL_BUDGET_MS = 25_000;
 const INTERNAL_POLL_INTERVAL_MS = 2_000;
@@ -405,7 +405,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const ext = detectedMime === 'image/png' ? 'png' : detectedMime === 'image/webp' ? 'webp' : 'jpg';
   const upstreamForm = new FormData();
   upstreamForm.append('document', new Blob([imageBuffer], { type: detectedMime }), `menu-page.${ext}`);
-  upstreamForm.append('options', JSON.stringify({ decoding: { max_output_tokens: 2048 } }));
+  upstreamForm.append(
+    'options',
+    new Blob([JSON.stringify({ decoding: { max_output_tokens: 2048 } })], {
+      type: 'application/json',
+    }),
+  );
 
   let nvidiaResponse: Response;
   try {
