@@ -339,7 +339,8 @@ export function OldOrdersPanel({ onOrdersDeleted, onClose }: OldOrdersPanelProps
                             <AdminStatusBadge value={order.paymentStatus} />
                           </div>
                           <p className="mt-0.5 text-xs text-ink-muted">
-                            {order.customerName} ({order.customerPhone}) &middot;{' '}
+                            {order.customerName}
+                            {order.customerPhone ? ` (${order.customerPhone})` : ''} &middot;{' '}
                             {formatIstDateTime(order.createdAt)}
                           </p>
                           <p className="mt-0.5 text-xs text-brand-dark/80">

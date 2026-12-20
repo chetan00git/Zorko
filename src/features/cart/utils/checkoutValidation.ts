@@ -35,8 +35,7 @@ const checkoutSchema = z
     mobileNumber: z
       .string()
       .transform((val) => val.trim())
-      .refine((val) => val.length > 0, { message: 'Please enter your 10-digit mobile number.' })
-      .refine((val) => isValidIndianMobile(val), {
+      .refine((val) => val.length === 0 || isValidIndianMobile(val), {
         message: 'Enter a valid 10-digit Indian mobile number starting with 6–9.',
       }),
     orderType: z.enum(['dine-in', 'takeaway', 'delivery']),
@@ -51,6 +50,13 @@ const checkoutSchema = z
     orderNote: z.string().transform((val) => sanitizePlainText(val, 400)),
   })
   .superRefine((val, ctx) => {
+    if (val.orderType !== 'dine-in' && !val.mobileNumber) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['mobileNumber'],
+        message: 'Please enter your 10-digit mobile number.',
+      });
+    }
     if (val.orderType === 'dine-in') {
       const token = val.tableQrToken ?? '';
       if (!token || !/^[a-zA-Z0-9_-]{8,128}$/.test(token)) {

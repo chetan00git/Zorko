@@ -73,7 +73,9 @@ export function OrderConfirmationView({ order }: OrderConfirmationViewProps) {
               </p>
               <p className="flex items-center gap-2 text-ink-muted">
                 <Phone className="size-4 text-brand-orange" aria-hidden="true" />
-                <span>+91 {order.customerPhone}</span>
+                <span>
+                  {order.customerPhone ? `+91 ${order.customerPhone}` : 'Mobile not provided'}
+                </span>
               </p>
             </div>
 

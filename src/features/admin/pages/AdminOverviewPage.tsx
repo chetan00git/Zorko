@@ -226,7 +226,9 @@ export function AdminOverviewPage() {
                         </td>
                         <td className="px-5 py-3.5">
                           <p className="font-semibold text-brand-dark">{order.customerName}</p>
-                          <p className="text-xs text-ink-muted">{order.customerPhone}</p>
+                          <p className="text-xs text-ink-muted">
+                            {order.customerPhone ?? 'No phone (Dine-in)'}
+                          </p>
                         </td>
                         <td className="px-5 py-3.5 text-xs font-medium capitalize text-ink-muted">
                           {order.orderType.replace(/_/g, ' ')}

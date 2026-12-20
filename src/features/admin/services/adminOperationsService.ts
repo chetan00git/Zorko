@@ -28,7 +28,7 @@ interface DbOrderRow {
   order_number: string;
   customer_id: string | null;
   customer_name: string;
-  customer_phone: string;
+  customer_phone: string | null;
   order_type: 'dine_in' | 'takeaway' | 'home_delivery';
   table_id: string | null;
   delivery_address: string | null;
@@ -677,7 +677,7 @@ export function buildOldOrdersBackupCsv(orders: readonly OldOrderArchiveItem[]):
       escapeCsvCell(order.orderType),
       escapeCsvCell(order.tableName ?? order.tableId ?? ''),
       escapeCsvCell(order.customerName),
-      escapeCsvCell(order.customerPhone),
+      escapeCsvCell(order.customerPhone ?? ''),
       escapeCsvCell(order.deliveryAddress ?? ''),
       escapeCsvCell(order.landmark ?? ''),
       escapeCsvCell(order.deliveryInstructions ?? ''),

@@ -124,7 +124,7 @@ export function AdminReportsPage() {
       o.orderNumber,
       `"${formatIstDateTime(o.createdAt).replace(/"/g, '""')}"`,
       `"${o.customerName.replace(/"/g, '""')}"`,
-      o.customerPhone,
+      o.customerPhone ?? '',
       o.orderType,
       o.status,
       o.paymentStatus,

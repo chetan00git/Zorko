@@ -104,7 +104,7 @@ export interface AdminOrder {
   orderNumber: string;
   customerId: string | null;
   customerName: string;
-  customerPhone: string;
+  customerPhone: string | null;
   orderType: 'dine_in' | 'takeaway' | 'home_delivery';
   tableId: string | null;
   deliveryAddress: string | null;

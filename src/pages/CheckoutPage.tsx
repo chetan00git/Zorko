@@ -204,10 +204,13 @@ export function CheckoutPage() {
 
   const handleOrderTypeChange = (nextType: OrderType) => {
     setManualOrderType(nextType);
-    setValues((prev) => ({ ...prev, orderType: nextType }));
+    const nextValues = { ...values, orderType: nextType };
+    setValues(nextValues);
     setSubmitError(null);
+    const revalidated = validateCheckoutForm(nextValues, items.length);
     setErrors((prev) => ({
       ...prev,
+      mobileNumber: nextType === 'dine-in' ? revalidated.mobileNumber : prev.mobileNumber,
       tableIdentifier: undefined,
       deliveryAddress: undefined,
     }));
@@ -446,14 +449,21 @@ export function CheckoutPage() {
                       htmlFor="checkout-mobile"
                       className="block text-sm font-semibold text-brand-dark"
                     >
-                      Mobile Number <span className="text-red-600" aria-hidden="true">*</span>
+                      Mobile Number{' '}
+                      {resolvedOrderType === 'dine-in' ? (
+                        <span className="text-xs font-normal text-ink-muted">(optional)</span>
+                      ) : (
+                        <span className="text-red-600" aria-hidden="true">
+                          *
+                        </span>
+                      )}
                     </label>
                     <input
                       ref={mobileInputRef}
                       id="checkout-mobile"
                       name="mobileNumber"
                       type="tel"
-                      required
+                      required={resolvedOrderType !== 'dine-in'}
                       inputMode="numeric"
                       autoComplete="tel-national"
                       enterKeyHint="next"
@@ -465,7 +475,11 @@ export function CheckoutPage() {
                       aria-describedby={
                         errors.mobileNumber ? 'checkout-mobile-error' : 'checkout-mobile-help'
                       }
-                      placeholder="10-digit mobile (e.g. 9876543210)"
+                      placeholder={
+                        resolvedOrderType === 'dine-in'
+                          ? 'Optional 10-digit mobile (for order updates)'
+                          : '10-digit mobile (e.g. 9876543210)'
+                      }
                       className={cn(
                         'mt-1.5 min-h-12 w-full rounded-xl border bg-surface-light/40 px-3.5 py-2.5 text-base text-brand-dark transition-colors focus:bg-white focus:outline-none',
                         errors.mobileNumber
@@ -483,7 +497,9 @@ export function CheckoutPage() {
                       </p>
                     ) : (
                       <p id="checkout-mobile-help" className="mt-1.5 text-xs text-ink-muted">
-                        Valid 10-digit Indian mobile number (starts with 6–9).
+                        {resolvedOrderType === 'dine-in'
+                          ? 'Optional for dine-in table orders (10 digits starting with 6–9 if entered).'
+                          : 'Valid 10-digit Indian mobile number (starts with 6–9).'}
                       </p>
                     )}
                   </div>

@@ -561,8 +561,16 @@ export function AdminOrdersPage() {
                         <AdminStatusBadge value={order.paymentStatus} />
                       </div>
                       <p className="mt-1.5 text-sm font-bold text-brand-dark">
-                        {order.customerName} &middot;{' '}
-                        <span className="font-normal text-ink-muted">{order.customerPhone}</span>
+                        {order.customerName}
+                        {order.customerPhone && (
+                          <>
+                            {' '}
+                            &middot;{' '}
+                            <span className="font-normal text-ink-muted">
+                              {order.customerPhone}
+                            </span>
+                          </>
+                        )}
                       </p>
                       <p className="mt-0.5 text-xs text-ink-muted capitalize">
                         {order.orderType.replace(/_/g, ' ')}
@@ -714,7 +722,9 @@ export function AdminOrdersPage() {
                   <h2 className="mt-0.5 text-lg font-bold text-brand-dark">
                     {selectedOrder.customerName}
                   </h2>
-                  <p className="text-xs text-ink-muted">{selectedOrder.customerPhone}</p>
+                  <p className="text-xs text-ink-muted">
+                    {selectedOrder.customerPhone ?? 'No mobile number (Dine-in)'}
+                  </p>
                 </div>
 
                 {selectedOrder.deliveryAddress && (

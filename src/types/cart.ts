@@ -55,7 +55,7 @@ export interface ConfirmedOrder {
   tableId: string | null;
   tableName: string | null;
   customerName: string;
-  customerPhone: string;
+  customerPhone: string | null;
   deliveryAddress: string | null;
   landmark: string | null;
   deliveryInstructions: string | null;

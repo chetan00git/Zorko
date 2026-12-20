@@ -41,7 +41,7 @@ interface RawCreateOrderResponse {
     table_id: string | null;
     table_name: string | null;
     customer_name: string;
-    customer_phone: string;
+    customer_phone: string | null;
     delivery_address: string | null;
     landmark: string | null;
     delivery_instructions: string | null;
@@ -76,7 +76,7 @@ export async function submitOrder(
   const requestPayload = {
     idempotencyKey,
     customerName: sanitizePlainText(values.customerName, 120),
-    customerPhone: values.mobileNumber.trim(),
+    customerPhone: values.mobileNumber.trim() || undefined,
     orderType: mapOrderTypeToServer(values.orderType),
     tableQrToken:
       values.orderType === 'dine-in' && values.tableQrToken?.trim()
@@ -143,7 +143,7 @@ export async function submitOrder(
     tableId: raw.table_id,
     tableName: raw.table_name,
     customerName: raw.customer_name,
-    customerPhone: raw.customer_phone,
+    customerPhone: raw.customer_phone ?? null,
     deliveryAddress: raw.delivery_address,
     landmark: raw.landmark,
     deliveryInstructions: raw.delivery_instructions,

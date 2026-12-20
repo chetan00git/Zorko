@@ -54,9 +54,11 @@ const CreateOrderSchema = z
         message: 'Customer name must be between 2 and 120 characters.',
       }),
     customerPhone: z
-      .string({ required_error: 'Mobile number is required.' })
-      .transform((v) => normalizeIndianMobile(v))
-      .refine((v) => /^[6-9]\d{9}$/.test(v), {
+      .string()
+      .optional()
+      .nullable()
+      .transform((v) => (v ? normalizeIndianMobile(v) : ''))
+      .refine((v) => !v || /^[6-9]\d{9}$/.test(v), {
         message: 'Please provide a valid 10-digit Indian mobile number.',
       }),
     orderType: z
@@ -99,6 +101,13 @@ const CreateOrderSchema = z
       .max(50, 'Order cannot exceed 50 line items.'),
   })
   .superRefine((val, ctx) => {
+    if (val.orderType !== 'dine_in' && !val.customerPhone) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['customerPhone'],
+        message: 'Please provide a valid 10-digit Indian mobile number.',
+      });
+    }
     if (val.orderType === 'dine_in' && !val.tableQrToken) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -178,23 +187,43 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   const payload = parsed.data;
 
-  // Enforce per-phone anti-spam rate limit (10 attempts/minute per normalized mobile number)
-  const phoneLimit = await enforceRateLimit(supabaseAdmin, req, {
-    scope: 'create-order:phone',
-    maxRequests: 10,
-    windowSeconds: 60,
-    extraKeyPart: payload.customerPhone,
-  });
-  if (!phoneLimit.allowed) {
-    return jsonSecurityResponse(
-      req,
-      {
-        success: false,
-        error: 'Too many order attempts for this mobile number. Please wait a moment and retry.',
-      },
-      429,
-      { 'Retry-After': String(phoneLimit.retryAfterSeconds) },
-    );
+  // Enforce per-phone anti-spam rate limit when mobile is provided, or per-table burst limit for anonymous dine-in
+  if (payload.customerPhone) {
+    const phoneLimit = await enforceRateLimit(supabaseAdmin, req, {
+      scope: 'create-order:phone',
+      maxRequests: 10,
+      windowSeconds: 60,
+      extraKeyPart: payload.customerPhone,
+    });
+    if (!phoneLimit.allowed) {
+      return jsonSecurityResponse(
+        req,
+        {
+          success: false,
+          error: 'Too many order attempts for this mobile number. Please wait a moment and retry.',
+        },
+        429,
+        { 'Retry-After': String(phoneLimit.retryAfterSeconds) },
+      );
+    }
+  } else if (payload.orderType === 'dine_in' && payload.tableQrToken) {
+    const tableLimit = await enforceRateLimit(supabaseAdmin, req, {
+      scope: 'create-order:table',
+      maxRequests: 30,
+      windowSeconds: 60,
+      extraKeyPart: payload.tableQrToken,
+    });
+    if (!tableLimit.allowed) {
+      return jsonSecurityResponse(
+        req,
+        {
+          success: false,
+          error: 'Too many rapid orders from this dining table. Please wait a moment and retry.',
+        },
+        429,
+        { 'Retry-After': String(tableLimit.retryAfterSeconds) },
+      );
+    }
   }
   const sanitizedItems = payload.items.map((item) => ({
     menu_item_id: item.menuItemId,
@@ -210,7 +239,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       idempotency_key: payload.idempotencyKey,
       customer_id: customerId,
       customer_name: payload.customerName,
-      customer_phone: payload.customerPhone,
+      customer_phone: payload.customerPhone || null,
       order_type: payload.orderType,
       table_qr_token: payload.orderType === 'dine_in' ? payload.tableQrToken : null,
       delivery_address: payload.orderType === 'home_delivery' ? payload.deliveryAddress : null,
